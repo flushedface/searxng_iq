@@ -119,6 +119,7 @@ from searx.sxng_locales import sxng_locales
 import searx.search
 from searx.network import stream as http_stream, set_context_network_name
 from searx.search.checker import get_result as checker_get_result
+from searx.llm.tson import to_tson
 
 
 logger = logger.getChild('webapp')
@@ -674,6 +675,18 @@ def search():
     # 3. formats without a template
 
     if output_format == 'json':
+        tson_enabled = bool(sxng_request.args.get("tson"))
+        if tson_enabled:
+            payload = to_tson(
+                query=search_query.query,
+                results=[_.as_dict() for _ in result_container.get_ordered_results()],
+                answers=[_.as_dict() for _ in result_container.answers],
+                meta={
+                    "page": search_query.pageno,
+                    "number_of_results": result_container.number_of_results,
+                },
+            )
+            return Response(json.dumps(payload), mimetype='application/json')
 
         response = webutils.get_json_response(search_query, result_container)
         return Response(response, mimetype='application/json')

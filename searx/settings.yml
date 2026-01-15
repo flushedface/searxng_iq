@@ -2794,3 +2794,8 @@ doi_resolvers:
   sci-hub.ru: 'https://sci-hub.ru/'
 
 default_doi_resolver: 'oadoi.org'
+
+llm:
+  enable_agent: true
+  tool_call_model_url: "http://127.0.0.1:8081"  # dein kleiner Cross-Platform-Server
+  timeout: 30.0

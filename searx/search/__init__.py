@@ -22,6 +22,11 @@ from searx.network import initialize as initialize_network, check_network_config
 from searx.results import ResultContainer
 from searx.search.checker import initialize as initialize_checker
 from searx.search.processors import PROCESSORS
+from searx.llm.agent import (
+    ToolCallingModelClient,
+    orchestrate_search_agent,
+)
+from searx.llm.relation.base import RelationEngine
 from searx.search.processors.abstract import RequestParams
 
 if t.TYPE_CHECKING:
@@ -206,6 +211,26 @@ class SearchWithPlugins(Search):
 
         if searx.plugins.STORAGE.pre_search(self.request, self):
             super().search()
+
+        if settings.get("llm", {}).get("enable_agent"):
+            try:
+                client = ToolCallingModelClient(
+                    base_url=settings["llm"]["tool_call_model_url"],
+                    timeout=settings["llm"].get("timeout", 30.0),
+                )
+                # _relation_engines should be populated via plugins/factory in a real scenario
+                _relation_engines: list[RelationEngine] = []
+                agent_output = orchestrate_search_agent(
+                    query=self.search_query.query,
+                    results=[_.as_dict() for _ in self.result_container.get_ordered_results()],
+                    answers=[_.as_dict() for _ in self.result_container.answers],
+                    relation_engines=_relation_engines,
+                    model_client=client,
+                )
+                # Agent-Output an ResultContainer hängen
+                self.result_container.agent_output = agent_output  # type: ignore
+            except Exception as e:
+                logger.error(f"LLM Agent error: {e}")
 
         searx.plugins.STORAGE.post_search(self.request, self)
         self.result_container.close()
